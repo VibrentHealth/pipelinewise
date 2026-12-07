@@ -173,8 +173,11 @@ def persist_lines(config, lines) -> None:
             LOGGER.debug('Setting state to %s', o['value'])
             state = o['value']
 
-            # Initially set flushed state
-            if not flushed_state:
+            # Set flushed state if it's not defined yet, or if no record is waiting to be loaded: then every
+            # record before this state is already in the database, so its positions are safe to save. Without
+            # the second condition a run that loads no rows re-emits the state it started from, and a quiet
+            # LOG_BASED stream keeps a binlog position until MySQL purges that file (same as target-snowflake).
+            if not flushed_state or sum(row_count.values()) == 0:
                 flushed_state = copy.deepcopy(state)
 
         elif t == 'SCHEMA':
